@@ -52,6 +52,56 @@ Ao atualizar as cores dos status, **todos os arquivos de paleta** (`css_palettes
 
 O case de notificação `FOLLOWUP_AUTHOR` (~linha 965) está comentado para impedir que o autor do followup receba sua própria notificação.
 
+## Seeder de Tickets (somente DEV)
+
+O GLPI não tem mecanismo nativo de seed. O script `glpi/seeders/seed_tickets.php` cria tickets fictícios usando as classes do próprio GLPI (`Ticket::add`, `ITILFollowup`, `ITILSolution`), então atores, logs e regras de negócio ficam consistentes. Fica dentro de `glpi/` porque só esse diretório é montado no container.
+
+```bash
+docker exec -u www-data glpi-web php /var/www/html/seeders/seed_tickets.php [quantidade] [--force]
+```
+
+- Quantidade padrão: **170**. Sem `--force`, aborta se já existirem tickets `[SEED]`.
+- Todos os tickets recebem o prefixo `[SEED]` no nome (útil para limpeza seletiva; `scripts/clean_tickets.sql` apaga **todos** os tickets e usuários exceto `glpi`).
+- Roda como usuário `glpi` (id 2) e **desativa as notificações** durante a execução, então nada entra em `glpi_queuednotifications`.
+- Distribui status em ~25% novo, ~35% atribuído, ~20% solucionado, ~20% fechado, com datas retroativas (últimos 90 dias). Requerentes, técnicos, entidades e categorias são lidos do banco.
+- Nunca rodar contra produção. Não usar dados reais do dump (`scripts/dump-glpi-*.sql` tem e-mails de clientes).
+
+### Seeder de Usuários (somente DEV)
+
+`glpi/seeders/seed_users.php` segue o mesmo padrão (usa `User::add`, roda como `glpi`, notificações desativadas, aborta se já houver usuários `seed.*` sem `--force`):
+
+```bash
+docker exec -u www-data glpi-web php /var/www/html/seeders/seed_users.php [quantidade] [--force]
+```
+
+- Quantidade padrão: **50**. Login `seed.<nome>.<sobrenome>.<n>`, e-mail fictício `@example.com`, senha de todos `Seed@12345`.
+- Perfis: ~70% Padrão, ~20% Técnico, ~10% Gerente; entidade sorteada entre as existentes.
+- Limpeza: `DELETE`/purge dos usuários com `name LIKE 'seed.%'` (ou `scripts/clean_tickets.sql`, que apaga todos exceto `glpi`).
+
+## Troubleshooting: tickets/usuários "sumindo" após importar dump (403 `ERROR_RIGHT_MISSING`)
+
+**Sintoma:** o banco tem mais tickets do que a UI mostra (ex.: 218 no banco, 58 na lista), e requisições como `GET /apirest.php/User/{id}` retornam 403 `["ERROR_RIGHT_MISSING", ...]` mesmo com Super-Admin. Reflete também no Ldesk (ex.: solicitante do ticket não aparece, pois o `/User/{id}` falha).
+
+**Causa:** o cache do GLPI (`glpi/files/_cache`) guarda a lista de subentidades por entidade (chave `sons_cache_glpi_entities_<id>`). Depois de importar um dump, o cache antigo pode ficar com `[0]` para a entidade raiz, mesmo com as filiais existindo no banco. No login, `Session::loadEntity()` usa esse cache, então `glpiactiveentities` fica só com a entidade 0 (mesmo com `glpiactive_entity_recursive = 1`). Efeitos:
+- Só aparecem tickets da entidade 0.
+- `Session::canViewAllEntities()` (`glpi/src/Session.php`) fica falso, e `User::canViewItem()` (`glpi/src/User.php`) só libera usuários com perfil em alguma entidade ativa. Usuários sem perfil (ex.: solicitantes) dão 403.
+
+**Diagnóstico:**
+```bash
+# Entidades ativas da sessão (deve listar todas, não só a 0)
+docker exec glpi-web sh -c 'grep -ao "glpiactiveentities|a:[0-9]*:{[^}]*}" /var/www/html/files/_sessions/sess_* | head'
+# Cache de subentidades da raiz (deve incluir 0,1,2,3...)
+docker exec -u www-data glpi-web php -r 'define("GLPI_ROOT","/var/www/html"); include GLPI_ROOT."/inc/includes.php"; print_r(getSonsOf("glpi_entities",0));'
+```
+
+**Correção:**
+```bash
+docker exec -u www-data glpi-web php bin/console cache:clear
+```
+Depois, **fazer logout e login de novo** no GLPI e no Ldesk: a sessão ativa guarda a lista antiga de entidades, e limpar o cookie do navegador não renova isso. Rodar o `cache:clear` sempre que importar um dump.
+
+**Outra causa possível (perfil não recursivo):** se o vínculo do perfil em `glpi_profiles_users` tem `is_recursive = 0`, o usuário só enxerga a entidade do vínculo. Para Super-Admin, o vínculo da entidade 0 deve ser recursivo (`UPDATE glpi_profiles_users SET is_recursive = 1 WHERE users_id = <id> AND entities_id = 0`).
+
 ## Notificações por E-mail (fluxo e troubleshooting)
 
 Configuração validada em produção (helpdesk.nomades.listados.com.br) em 2026-07-06.

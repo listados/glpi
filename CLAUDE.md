@@ -125,6 +125,15 @@ Configuração validada em produção (helpdesk.nomades.listados.com.br) em 2026
 4. **Evento**: Configurar → Notificações → Notificações → "Ticket novo" ativa, com "Requerente" na aba Destinatários.
 5. **Ator do ticket**: o requerente precisa estar com "Acompanhamento por e-mail" = Sim e e-mail preenchido (o padrão vem das preferências do usuário).
 
+## Ambiente de teste IMAP (somente DEV)
+
+`imap-test/` tem um `docker-compose.yml` próprio (GreenMail = IMAP/SMTP falso, Roundcube = webmail, Mailpit = captura de e-mails enviados) e o script `seed_emails.py`, que carrega 6000 e-mails fictícios na INBOX e simula a virada (filtro do Gmail, arquivamento). Serve para ensaiar a coleta do receptor de e-mails sem tocar em caixas reais. Uso e cenários: `imap-test/README.md`. O plano de inclusão do e-mail de suporte (marcador `GLPI` no Gmail) está em `Plans/Emails/mailgate.txt`.
+
+Pontos que importam ao mexer no receptor (`glpi/src/MailCollector.php`):
+- A pasta de aceitos/recusados só age **depois** do processamento; não filtra o que é lido. Sem ela, o e-mail processado é removido da pasta lida.
+- O GLPI lê da mensagem mais antiga para a mais nova e examina no máximo "lote + 250" por execução. "Coletar apenas emails não lidos" **não** resolve uma caixa com milhares de e-mails já lidos: ele nunca chega aos novos.
+- Não há filtro por data. Para não importar o histórico, aponte o coletor para uma pasta/marcador novo e vazio.
+
 ## Documentação de Referência
 
 | Recurso | URL |

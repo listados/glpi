@@ -1,0 +1,86 @@
+Assunto: Migração para o GLPI - inclusão do e-mail meajuda@portalnomades.com
+
+Olá, pessoal.
+
+Na migração do Zendesk para o GLPI, o GLPI precisará receber o e-mail meajuda@portalnomades.com. A caixa de entrada dessa conta tem mais de 6 mil mensagens e, se o GLPI for ligado diretamente nela, criará chamados também para os e-mails antigos.
+
+
+SOLUÇÃO
+
+O GLPI não vai ler a caixa de entrada. Ele vai ler apenas um marcador novo no Gmail, chamado GLPI, que começa vazio. Um filtro aplicará esse marcador somente aos e-mails que chegarem a partir da virada. Assim, os e-mails atuais não são lidos, movidos nem apagados pelo GLPI.
+
+
+OS 6 PASSOS (mais um passo opcional)
+
+Preparação (pode ser feita antes, sem mudar o atendimento atual)
+
+1. Preparar o Gmail (responsável: cliente)
+- Criar os marcadores GLPI, GLPI-Processados e GLPI-Recusados, todos visíveis no IMAP.
+- Confirmar que o IMAP está ativado.
+- Gerar uma senha de app para a conta.
+
+2. Cadastrar o recebimento de e-mail no GLPI, ainda inativo (responsável: nossa equipe)
+- Nome: meajuda@portalnomades.com
+- Ativo: Não
+- Servidor: imap.gmail.com, porta 993, IMAP com SSL
+- Login: meajuda@portalnomades.com
+- Senha: a senha de app
+- Pasta de e-mails recebidos: GLPI
+- Pasta de arquivo de e-mails aceitados: GLPI-Processados
+- Pasta de arquivo de e-mails recusados: GLPI-Recusados
+- Coletar apenas emails não lidos: Não
+
+3. Testar a conexão sem importar nada (responsável: nossa equipe)
+- Conferir que a pasta de e-mails recebidos está como GLPI.
+- Clicar em "Obter e-mails agora". O esperado é 0 mensagens disponíveis.
+- Atenção: se o campo da pasta estiver vazio, o GLPI lê a caixa de entrada e cria chamados com e-mails antigos.
+
+Dia da virada (faremos juntos)
+
+4. Criar o filtro no Gmail (responsável: cliente)
+- No campo "Contém as palavras", informar: deliveredto:meajuda@portalnomades.com
+- Na ação, aplicar o marcador GLPI.
+- Não marcar a opção de aplicar o filtro às conversas existentes, nem a de arquivar (ignorar a caixa de entrada).
+
+5. Desligar o recebimento de e-mails no Zendesk (responsável: cliente)
+- Fazer no mesmo momento do passo 4. Com os dois sistemas ligados, podem surgir atendimentos duplicados ou o Zendesk pode deixar de receber e-mails já lidos pelo GLPI.
+
+Opcional - arquivar os e-mails antigos da caixa de entrada (responsável: cliente)
+Não é necessário para o GLPI, que lê apenas o marcador GLPI. Serve para deixar a caixa de entrada organizada para a equipe. Pode ser feito depois do passo 5 (ou em outro dia):
+- Buscar: in:inbox before:AAAA/MM/DD (usar a data do dia da virada, para não arquivar e-mails novos).
+- Selecionar todas as conversas da busca (inclusive as que não aparecem na página) e aplicar antes o marcador Historico-Zendesk, para poder reverter depois.
+- Em seguida, arquivar. Nada é apagado: os e-mails continuam em "Todos os e-mails" e na busca.
+- Não aplicar o marcador GLPI a esses e-mails. Isso só aconteceria se o filtro do passo 4 fosse aplicado às conversas existentes.
+- Fazer depois de desligar o Zendesk (passo 5): se ele usa o conector do Gmail, pode ainda não ter importado mensagens não lidas.
+
+6. Testar e ativar (responsável: nossa equipe, junto com o cliente)
+- Enviar um e-mail de teste para meajuda@portalnomades.com a partir de outro endereço.
+- Clicar em "Obter e-mails agora" e conferir que foi criado 1 chamado.
+- Ativar o recebimento no GLPI e confirmar que a coleta automática está rodando no servidor.
+
+Se algo não funcionar no dia: inativamos o recebimento no GLPI, removemos o filtro no Gmail e religamos o Zendesk.
+
+
+O QUE ESPERAR APÓS A VIRADA
+
+- O histórico de atendimentos do Zendesk não é importado por este processo.
+- Respostas a conversas antigas do Zendesk tendem a chegar no GLPI como chamados novos.
+
+
+O QUE PRECISAMOS CONFIRMAR ANTES
+
+- Como o Zendesk recebe os e-mails hoje (conector do Gmail ou encaminhamento) e quem pode desligá-lo.
+- Se meajuda@portalnomades.com é uma conta com login próprio no Google (e não um apelido ou grupo).
+- Quem tem acesso para criar os marcadores, o filtro e a senha de app. A senha de app exige verificação em duas etapas, o que muda a forma de entrar na conta.
+- Se pessoas sem cadastro no GLPI devem conseguir abrir chamados por e-mail.
+- Um exemplo do assunto de um e-mail de resposta enviado pelo Zendesk.
+
+Importante: não enviar senhas por e-mail. A senha de app pode ser digitada diretamente no GLPI por quem a gerou ou compartilhada por um canal seguro.
+
+
+PRÓXIMO PASSO
+
+Queremos marcar uma data para executar e testar juntos. Podem sugerir 2 ou 3 opções de dia e horário? Precisaremos de alguém com acesso ao Gmail e ao Zendesk.
+
+Atenciosamente,
+[Seu nome]

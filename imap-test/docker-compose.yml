@@ -1,0 +1,67 @@
+# Ambiente de teste IMAP (somente DEV) para ensaiar a coleta de e-mails do GLPI
+# sem tocar em caixas reais nem consumir a cota de envio do Gmail/Workspace.
+# Veja imap-test/README.md.
+#
+# Sobe: servidor IMAP/SMTP falso (GreenMail), webmail (Roundcube) e captura de
+# e-mails enviados (Mailpit). Entra na rede do GLPI para o container glpi-web
+# alcançar os serviços pelo nome.
+name: imap-test
+
+services:
+  greenmail:
+    image: greenmail/standalone:2.1.3
+    container_name: imap-test-greenmail
+    environment:
+      # Usuário: login "meajuda", senha "meajuda123" (e-mail meajuda@portalnomades.test).
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp
+        -Dgreenmail.setup.test.imap
+        -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=meajuda:meajuda123@portalnomades.test
+    ports:
+      - "127.0.0.1:3143:3143"   # IMAP (sem TLS)
+      - "127.0.0.1:3025:3025"   # SMTP de entrada
+    networks:
+      - default
+      - glpi
+
+  roundcube:
+    image: roundcube/roundcubemail:1.6.9-apache
+    container_name: imap-test-roundcube
+    depends_on:
+      - greenmail
+    environment:
+      ROUNDCUBEMAIL_DEFAULT_HOST: imap-test-greenmail
+      ROUNDCUBEMAIL_DEFAULT_PORT: "3143"
+      ROUNDCUBEMAIL_SMTP_SERVER: imap-test-mailpit
+      ROUNDCUBEMAIL_SMTP_PORT: "1025"
+      ROUNDCUBEMAIL_DB_TYPE: sqlite
+      ROUNDCUBEMAIL_PLUGINS: archive
+    volumes:
+      - roundcube-db:/var/roundcube/db
+    ports:
+      - "127.0.0.1:8082:80"     # Webmail: http://localhost:8082
+    networks:
+      - default
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: imap-test-mailpit
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:8025:8025"   # Interface: http://localhost:8025
+      - "127.0.0.1:1025:1025"   # SMTP de saída (captura tudo)
+    networks:
+      - default
+      - glpi
+
+volumes:
+  roundcube-db:
+
+networks:
+  # Rede criada pelo docker-compose.yaml da raiz (projeto "glpi"). Suba o GLPI antes.
+  glpi:
+    external: true
+    name: glpi_nginx-proxy

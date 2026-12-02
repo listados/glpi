@@ -40,7 +40,7 @@ Dentro do container `glpi-web` os serviços respondem pelo nome do container:
 - Login `meajuda`, senha `meajuda123`
 - Pasta de recebidos `GLPI`; aceitados `GLPI-Processados`; recusados `GLPI-Recusados`
 - Nome do coletor: `meajuda@portalnomades.test`
-- Para as notificações: SMTP `imap-test-mailpit`, porta `1025`, sem autenticação
+- Para as notificações (`/front/notificationmailingsetting.form.php`): modo SMTP, servidor `imap-test-mailpit`, porta `1025`, **sem** SSL/TLS, **login e senha SMTP vazios** (o Mailpit não autentica; se o login for preenchido, o GLPI exige senha). Use `meajuda@portalnomades.test` só como e-mail do administrador/remetente. Se a senha SMTP antiga não decifra (chave diferente), salve com a senha em branco.
 
 ## Cenários para ensaiar
 

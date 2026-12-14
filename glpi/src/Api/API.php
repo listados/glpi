@@ -2366,6 +2366,7 @@ abstract class API
             && !empty($current)
             || !isset($_SESSION['glpiID'])
         ) {
+            Session::destroy();
             $this->messageSessionError();
         }
 
@@ -2374,6 +2375,7 @@ abstract class API
         $entity_id  = $_SESSION['glpiactive_entity'] ?? null;
 
         if (!is_numeric($user_id) || $profile_id === null || $entity_id === null) {
+            Session::destroy();
             $this->messageSessionError();
         }
 
@@ -2398,6 +2400,7 @@ abstract class API
             ] + getEntitiesRestrictCriteria($pu_table, 'entities_id', $entity_id, true),
         ]);
         if ((int) $result->current()['count'] === 0) {
+            Session::destroy();
             $this->messageSessionError();
         }
     }

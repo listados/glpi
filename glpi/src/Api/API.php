@@ -61,7 +61,6 @@ use NetworkEquipment;
 use NetworkPort;
 use Notepad;
 use Problem;
-use Profile_User;
 use QueryExpression;
 use SavedSearch;
 use Search;
@@ -2350,9 +2349,6 @@ abstract class API
      */
     protected function checkSessionToken()
     {
-        /** @var \DBmysql $DB */
-        global $DB;
-
         if (
             !isset($this->parameters['session_token'])
             || empty($this->parameters['session_token'])
@@ -2364,42 +2360,12 @@ abstract class API
         if (
             $this->parameters['session_token'] != $current
             && !empty($current)
-            || !isset($_SESSION['glpiID'])
         ) {
             Session::destroy();
             $this->messageSessionError();
         }
 
-        $user_id    = $_SESSION['glpiID'];
-        $profile_id = $_SESSION['glpiactiveprofile']['id'] ?? null;
-        $entity_id  = $_SESSION['glpiactive_entity'] ?? null;
-
-        if (!is_numeric($user_id) || $profile_id === null || $entity_id === null) {
-            Session::destroy();
-            $this->messageSessionError();
-        }
-
-        $user_table = User::getTable();
-        $pu_table   = Profile_User::getTable();
-        $result = $DB->request([
-            'COUNT'     => 'count',
-            'FROM'      => $user_table,
-            'LEFT JOIN' => [
-                $pu_table => [
-                    'FKEY'  => [
-                        $pu_table   => 'users_id',
-                        $user_table => 'id',
-                    ],
-                ],
-            ],
-            'WHERE'     => [
-                $user_table . '.id'         => $user_id,
-                $user_table . '.is_active'  => 1,
-                $user_table . '.is_deleted' => 0,
-                $pu_table . '.profiles_id'  => $profile_id,
-            ] + getEntitiesRestrictCriteria($pu_table, 'entities_id', $entity_id, true),
-        ]);
-        if ((int) $result->current()['count'] === 0) {
+        if (!Session::isCurrentUserStillValid()) {
             Session::destroy();
             $this->messageSessionError();
         }

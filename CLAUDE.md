@@ -52,6 +52,12 @@ Ao atualizar as cores dos status, **todos os arquivos de paleta** (`css_palettes
 
 O case de notificação `FOLLOWUP_AUTHOR` (~linha 965) está comentado para impedir que o autor do followup receba sua própria notificação.
 
+### 3. Revalidação de Sessões da API (`glpi/src/Api/API.php`, `glpi/src/Session.php`)
+
+Em cada request autenticada da API, `API::checkSessionToken()` revalida o usuário usando `Session::isCurrentUserStillValid()`, a mesma regra reutilizada por `Session::checkValidSessionId()`. A consulta confirma que o usuário (`glpiID`) está ativo (`is_active = 1`, `is_deleted = 0`) e mantém vínculo em `glpi_profiles_users` com o perfil e a entidade ativos na sessão.
+
+Se a validação falhar, a sessão é destruída antes de a API responder com `401 ERROR_SESSION_TOKEN_INVALID`. A checagem ocorre antes de `unlockSessionIfPossible()`, enquanto a sessão ainda pode ser gravada. O custo atual é uma consulta `COUNT` por request autenticada; não há cache, que só deve ser considerado se medições apontarem impacto relevante.
+
 ## Notificações por E-mail (fluxo e troubleshooting)
 
 Configuração validada em produção (helpdesk.nomades.listados.com.br) em 2026-07-06.

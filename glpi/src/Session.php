@@ -983,9 +983,6 @@ class Session
      **/
     public static function checkValidSessionId()
     {
-        /** @var \DBmysql $DB */
-        global $DB;
-
         if (
             !isset($_SESSION['valid_id'])
             || ($_SESSION['valid_id'] !== session_id())
@@ -993,49 +990,56 @@ class Session
             Html::redirectToLogin('error=3');
         }
 
-        $user_id    = self::getLoginUserID();
-        $profile_id = $_SESSION['glpiactiveprofile']['id'] ?? null;
-        $entity_id  = $_SESSION['glpiactive_entity'] ?? null;
-
-        $valid_user = true;
-
-        if (!is_numeric($user_id) || $profile_id === null || $entity_id === null) {
-            $valid_user = false;
-        } else {
-            $user_table = User::getTable();
-            $pu_table   = Profile_User::getTable();
-            $result = $DB->request(
-                [
-                    'COUNT'     => 'count',
-                    'FROM'      => $user_table,
-                    'LEFT JOIN' => [
-                        $pu_table => [
-                            'FKEY'  => [
-                                Profile_User::getTable() => 'users_id',
-                                $user_table         => 'id'
-                            ]
-                        ]
-                    ],
-                    'WHERE'     => [
-                        $user_table . '.id'         => $user_id,
-                        $user_table . '.is_active'  => 1,
-                        $user_table . '.is_deleted' => 0,
-                        $pu_table . '.profiles_id'  => $profile_id,
-                    ] + getEntitiesRestrictCriteria($pu_table, 'entities_id', $entity_id, true),
-                ]
-            );
-            if ($result->current()['count'] === 0) {
-                $valid_user = false;
-            }
-        }
-
-        if (!$valid_user) {
+        if (!self::isCurrentUserStillValid()) {
             Session::destroy();
             Auth::setRememberMeCookie('');
             Html::redirectToLogin();
         }
 
         return true;
+    }
+
+
+    /**
+     * Check that the current user is active and has access to the active profile and entity.
+     *
+     * @return bool
+     */
+    public static function isCurrentUserStillValid(): bool
+    {
+        /** @var \DBmysql $DB */
+        global $DB;
+
+        $user_id    = self::getLoginUserID();
+        $profile_id = $_SESSION['glpiactiveprofile']['id'] ?? null;
+        $entity_id  = $_SESSION['glpiactive_entity'] ?? null;
+
+        if (!is_numeric($user_id) || $profile_id === null || $entity_id === null) {
+            return false;
+        }
+
+        $user_table = User::getTable();
+        $pu_table   = Profile_User::getTable();
+        $result = $DB->request([
+            'COUNT'     => 'count',
+            'FROM'      => $user_table,
+            'LEFT JOIN' => [
+                $pu_table => [
+                    'FKEY'  => [
+                        $pu_table   => 'users_id',
+                        $user_table => 'id',
+                    ],
+                ],
+            ],
+            'WHERE'     => [
+                $user_table . '.id'         => $user_id,
+                $user_table . '.is_active'  => 1,
+                $user_table . '.is_deleted' => 0,
+                $pu_table . '.profiles_id'  => $profile_id,
+            ] + getEntitiesRestrictCriteria($pu_table, 'entities_id', $entity_id, true),
+        ]);
+
+        return (int) $result->current()['count'] > 0;
     }
 
     /**

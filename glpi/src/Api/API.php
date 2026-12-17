@@ -2349,7 +2349,6 @@ abstract class API
      */
     protected function checkSessionToken()
     {
-
         if (
             !isset($this->parameters['session_token'])
             || empty($this->parameters['session_token'])
@@ -2361,8 +2360,13 @@ abstract class API
         if (
             $this->parameters['session_token'] != $current
             && !empty($current)
-            || !isset($_SESSION['glpiID'])
         ) {
+            Session::destroy();
+            $this->messageSessionError();
+        }
+
+        if (!Session::isCurrentUserStillValid()) {
+            Session::destroy();
             $this->messageSessionError();
         }
     }
